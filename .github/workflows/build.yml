@@ -1,0 +1,54 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  chrome:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - run: npm run package:chrome
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cleartube-chrome
+          path: dist/*.zip
+
+  apple:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - name: Generate Xcode project
+        working-directory: apple
+        run: xcodegen generate
+      - name: Build macOS app (unsigned)
+        working-directory: apple
+        run: >
+          xcodebuild -project ClearTube.xcodeproj -scheme ClearTube-macOS
+          -configuration Release -derivedDataPath build
+          CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO build
+      - name: Build iOS app (simulator)
+        working-directory: apple
+        run: >
+          xcodebuild -project ClearTube.xcodeproj -scheme ClearTube-iOS
+          -configuration Release -sdk iphonesimulator -derivedDataPath build
+          CODE_SIGNING_ALLOWED=NO build
+      - name: Check extension bundle layout
+        working-directory: apple
+        run: |
+          test -f "build/Build/Products/Release/ClearTube.app/Contents/PlugIns/ClearTube Extension.appex/Contents/Resources/manifest.json"
+          test -f "build/Build/Products/Release-iphonesimulator/ClearTube.app/PlugIns/ClearTube Extension.appex/manifest.json"
+      - name: Zip macOS app
+        run: ditto -c -k --keepParent apple/build/Build/Products/Release/ClearTube.app ClearTube-macOS-unsigned.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cleartube-macos-unsigned
+          path: ClearTube-macOS-unsigned.zip

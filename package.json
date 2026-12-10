@@ -1,0 +1,11 @@
+{
+  "name": "cleartube",
+  "version": "1.0.0",
+  "private": true,
+  "description": "YouTube ad filter for Chrome, Mac Safari, and iPhone Safari",
+  "license": "MIT",
+  "scripts": {
+    "test": "node test/inject.test.mjs && node scripts/validate.mjs",
+    "package:chrome": "node scripts/package-chrome.mjs"
+  }
+}

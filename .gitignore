@@ -1,0 +1,7 @@
+node_modules/
+dist/
+apple/build/
+apple/Generated/
+apple/*.xcodeproj/
+.DS_Store
+xcuserdata/

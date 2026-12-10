@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ClearTube</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header>
+    <img src="../icons/icon-48.png" alt="" width="28" height="28" />
+    <h1>ClearTube</h1>
+  </header>
+
+  <label class="toggle">
+    <span>Filter YouTube ads</span>
+    <input type="checkbox" id="enabled" />
+    <span class="track"><span class="thumb"></span></span>
+  </label>
+
+  <section class="stat">
+    <span id="blocked" class="num">0</span>
+    <span class="label">ads blocked or skipped</span>
+  </section>
+
+  <p class="hint" id="hint" hidden>Reload YouTube tabs for the change to fully apply.</p>
+  <button id="reset" type="button">Reset counter</button>
+
+  <script src="popup.js"></script>
+</body>
+</html>

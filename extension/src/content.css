@@ -1,0 +1,43 @@
+/* ClearTube — cosmetic filters. Disabled when <html data-cleartube-off>. */
+html:not([data-cleartube-off]) :is(
+  /* desktop: feed, search, sidebar, masthead */
+  ytd-ad-slot-renderer,
+  ytd-in-feed-ad-layout-renderer,
+  ytd-display-ad-renderer,
+  ytd-promoted-sparkles-web-renderer,
+  ytd-promoted-video-renderer,
+  ytd-compact-promoted-video-renderer,
+  ytd-banner-promo-renderer,
+  ytd-statement-banner-renderer,
+  ytd-video-masthead-ad-v3-renderer,
+  ytd-primetime-promo-renderer,
+  ytd-player-legacy-desktop-watch-ads-renderer,
+  ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"],
+  ytd-rich-item-renderer:has(> #content > ytd-ad-slot-renderer),
+  ytd-search-pyv-renderer,
+  ytd-merch-shelf-renderer,
+  #masthead-ad,
+  #player-ads,
+  #panels > ytd-ads-engagement-panel-content-renderer,
+  /* in-player overlays */
+  .ytp-ad-overlay-container,
+  .ytp-ad-overlay-slot,
+  .ytp-ad-image-overlay,
+  .ytp-suggested-action-badge,
+  .ytp-featured-product,
+  /* mobile web (m.youtube.com — iPhone Safari) */
+  ytm-promoted-sparkles-web-renderer,
+  ytm-promoted-video-renderer,
+  ytm-companion-ad-renderer,
+  ytm-ad-slot-renderer,
+  ytm-rich-item-renderer:has(ytm-ad-slot-renderer),
+  ytm-item-section-renderer:has(> lazy-list > ad-slot-renderer),
+  ad-slot-renderer,
+  ytm-promoted-sparkles-text-search-renderer,
+  ytm-statement-banner-renderer,
+  /* YouTube Music */
+  ytmusic-mealbar-promo-renderer,
+  ytmusic-statement-banner-renderer
+) {
+  display: none !important;
+}
