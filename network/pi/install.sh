@@ -23,6 +23,7 @@ install -d /opt/cleartube/app /etc/cleartube
 
 echo "==> Copying ClearTube"
 rsync -a --delete "$REPO/network/cleartube_net" /opt/cleartube/app/
+install -d /opt/cleartube/app/cleartube_net/extension/src
 rsync -a --delete "$REPO/extension/src/" /opt/cleartube/app/cleartube_net/extension/src/
 [ -f /etc/cleartube/cleartube.conf ] || install -m 644 "$HERE/cleartube.conf" /etc/cleartube/cleartube.conf
 
