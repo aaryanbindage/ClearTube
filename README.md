@@ -72,7 +72,7 @@ The first time it runs, Windows asks you to confirm a certificate. That certific
 
 While running, ClearTube sets Windows' *proxy setup script* to a local PAC file. The PAC sends only YouTube and known ad networks through the filter; all other traffic goes direct. When ClearTube exits, it puts your previous setting back. Stats are at http://127.0.0.1:8971/.
 
-To build the exe: `powershell -ExecutionPolicy Bypass -File network\windowsPLACEHOLDER`. It writes `dist\ClearTube.exe`.
+To build the exe: `powershell -ExecutionPolicy Bypass -File network\windows\build.ps1`. It writes `dist\ClearTube.exe`.
 
 ## Raspberry Pi (whole network)
 
