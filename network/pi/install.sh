@@ -33,7 +33,8 @@ echo "==> Installing Python dependencies (first run can take a few minutes)"
 /opt/cleartube/venv/bin/pip install -q "mitmproxy>=11"
 
 # systemd-resolved (Ubuntu) holds port 53; turn off just its stub listener.
-if systemctl is-active -q systemd-resolved && ss -lunp | grep -q '127.0.0.53:53'; then
+# (ss prints the stub as 127.0.0.53%lo:53, hence the loose match.)
+if systemctl is-active -q systemd-resolved && ss -lun | grep -qE '127\.0\.0\.5[34](%[a-z0-9]+)?:53'; then
   echo "==> Freeing port 53 from systemd-resolved's stub listener"
   mkdir -p /etc/systemd/resolved.conf.d
   printf '[Resolve]\nDNSStubListener=no\n' > /etc/systemd/resolved.conf.d/cleartube.conf
@@ -41,12 +42,25 @@ if systemctl is-active -q systemd-resolved && ss -lunp | grep -q '127.0.0.53:53'
   systemctl restart systemd-resolved
 fi
 
+# Anything else on port 53 (Pi-hole, dnsmasq, AdGuard Home) would stop ClearTube's DNS.
+if ss -lun | grep -qE ':53' && ! grep -q -- '--no-dns' /etc/cleartube/cleartube.conf; then
+  echo "Port 53 is already used by another DNS server:"
+  ss -lunp | grep -E ':53' || true
+  echo "Either stop it, or keep it and add --no-dns to CLEARTUBE_ARGS in /etc/cleartube/cleartube.conf"
+  echo "(ClearTube then runs only the YouTube proxy and dashboard). Re-run this installer afterwards."
+  exit 1
+fi
+
 echo "==> Starting service"
 install -m 644 "$HERE/cleartube.service" /etc/systemd/system/cleartube.service
 systemctl daemon-reload
 systemctl enable --now cleartube
-sleep 3
-systemctl --no-pager --lines=5 status cleartube || true
+sleep 5
+if ! systemctl is-active -q cleartube; then
+  echo "ClearTube failed to start. Last log lines:"
+  journalctl -u cleartube --no-pager -n 25
+  exit 1
+fi
 
 IP="$(hostname -I | awk '{print $1}')"
 cat <<MSG
