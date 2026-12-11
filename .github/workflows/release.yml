@@ -1,0 +1,106 @@
+name: release
+
+# One release per platform. Push a tag to publish it:
+#   chrome-v1.0.0   mac-v1.0.0   ios-v1.0.0   windows-v1.0.0
+on:
+  push:
+    tags: ["chrome-v*", "mac-v*", "ios-v*", "windows-v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  chrome:
+    if: startsWith(github.ref_name, 'chrome-v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - run: npm run package:chrome && mv dist/cleartube-chrome-*.zip dist/ClearTube-Chrome.zip
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" dist/ClearTube-Chrome.zip
+          --title "ClearTube for Chrome ${GITHUB_REF_NAME#chrome-}"
+          --notes-file .github/release-notes/chrome.md
+
+  mac:
+    if: startsWith(github.ref_name, 'mac-v')
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - name: Build (ad-hoc signed)
+        working-directory: apple
+        run: |
+          xcodegen generate
+          xcodebuild -project ClearTube.xcodeproj -scheme ClearTube-macOS -configuration Release \
+            -derivedDataPath build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO build
+      - run: ditto -c -k --keepParent apple/build/Build/Products/Release/ClearTube.app ClearTube-macOS.zip
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" ClearTube-macOS.zip
+          --title "ClearTube for Mac ${GITHUB_REF_NAME#mac-}"
+          --notes-file .github/release-notes/mac.md
+
+  ios:
+    if: startsWith(github.ref_name, 'ios-v')
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - name: Build for iPhone (unsigned)
+        working-directory: apple
+        run: |
+          xcodegen generate
+          xcodebuild -project ClearTube.xcodeproj -scheme ClearTube-iOS -configuration Release \
+            -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - name: Package .ipa
+        run: |
+          mkdir -p ipa/Payload
+          cp -R apple/build/Build/Products/Release-iphoneos/ClearTube.app ipa/Payload/
+          test -f "ipa/Payload/ClearTube.app/PlugIns/ClearTube Extension.appex/manifest.json"
+          (cd ipa && zip -qry ../ClearTube-iOS-unsigned.ipa Payload)
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" ClearTube-iOS-unsigned.ipa
+          --title "ClearTube for iPhone & iPad ${GITHUB_REF_NAME#ios-}"
+          --notes-file .github/release-notes/ios.md
+
+  windows:
+    if: startsWith(github.ref_name, 'windows-v')
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: powershell -ExecutionPolicy Bypass -File network/windows/build.ps1
+      - run: dist/ClearTube.exe status
+      - name: Build installer
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) { choco install innosetup -y --no-progress }
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          $ver = "$env:GITHUB_REF_NAME" -replace '^windows-v', ''
+          & $iscc "/DAppVersion=$ver" network\windows\installer.iss
+      - name: Portable zip
+        shell: pwsh
+        run: Compress-Archive -Path dist\ClearTube.exe, README.md, LICENSE -DestinationPath dist\ClearTube-Windows-portable.zip
+      - name: Publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" dist/ClearTube-Setup.exe dist/ClearTube-Windows-portable.zip
+          --title "ClearTube for Windows ${GITHUB_REF_NAME#windows-}"
+          --notes-file .github/release-notes/windows.md
