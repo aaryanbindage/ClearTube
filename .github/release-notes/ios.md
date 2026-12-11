@@ -1,3 +1,5 @@
+> **New to this? Follow the [step-by-step guide](https://github.com/aaryanbindage/ClearTube/blob/main/INSTALL.md#iphone-or-ipad)**: no tech skills needed.
+
 ClearTube for Safari on iPhone and iPad. It filters YouTube ads on **m.youtube.com in Safari**. The YouTube app itself can't be filtered, because iOS doesn't let extensions run inside other apps.
 
 ### Install

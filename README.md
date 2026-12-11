@@ -9,6 +9,8 @@ A YouTube ad filter for **Chrome**, **Mac (Safari)**, **iPhone/iPad (Safari)**, 
 | Windows | `ClearTube.exe`: filters every browser on the PC | `network/windows/` |
 | Raspberry Pi | DNS ad blocker for the network + YouTube filtering proxy | `network/pi/` |
 
+**Just want to install it? Follow the [step-by-step install guide](INSTALL.md)**, written for everyone, no tech skills needed.
+
 ## How it works
 
 ClearTube uses three layers, so an ad that gets past one layer is caught by the next:

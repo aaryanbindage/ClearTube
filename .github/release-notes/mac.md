@@ -1,3 +1,5 @@
+> **New to this? Follow the [step-by-step guide](https://github.com/aaryanbindage/ClearTube/blob/main/INSTALL.md#mac)**: no tech skills needed.
+
 ClearTube for Safari on Mac. Strips YouTube video ads before they load, skips any that get through, and hides promoted videos and banners.
 
 ### Install

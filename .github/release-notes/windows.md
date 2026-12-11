@@ -1,3 +1,5 @@
+> **New to this? Follow the [step-by-step guide](https://github.com/aaryanbindage/ClearTube/blob/main/INSTALL.md#windows-computer)**: no tech skills needed.
+
 ClearTube for Windows filters YouTube ads in **every browser on your PC** (Chrome, Edge, Firefox, Brave), with no extension needed.
 
 ### Downloads

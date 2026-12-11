@@ -1,3 +1,5 @@
+> **New to this? Follow the [step-by-step guide](https://github.com/aaryanbindage/ClearTube/blob/main/INSTALL.md#google-chrome)**: no tech skills needed.
+
 Filters ads out of YouTube in Chrome, Edge, Brave and Arc. Video ads are stripped before they load (or skipped if one slips through), and ad requests, promoted videos and banners are blocked.
 
 ### Install
