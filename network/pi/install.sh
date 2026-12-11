@@ -34,7 +34,7 @@ echo "==> Installing Python dependencies (first run can take a few minutes)"
 
 # systemd-resolved (Ubuntu) holds port 53; turn off just its stub listener.
 # (ss prints the stub as 127.0.0.53%lo:53, hence the loose match.)
-if systemctl is-active -q systemd-resolved && ss -lun | grep -qE '127\.0\.0\.5[34](%[a-z0-9]+)?:53'; then
+if systemctl is-active -q systemd-resolved && ss -lun | grep -qE '127\.0\.0\.5[34](%[a-z0-9]+)?:53[[:space:]]'; then
   echo "==> Freeing port 53 from systemd-resolved's stub listener"
   mkdir -p /etc/systemd/resolved.conf.d
   printf '[Resolve]\nDNSStubListener=no\n' > /etc/systemd/resolved.conf.d/cleartube.conf
@@ -43,9 +43,9 @@ if systemctl is-active -q systemd-resolved && ss -lun | grep -qE '127\.0\.0\.5[3
 fi
 
 # Anything else on port 53 (Pi-hole, dnsmasq, AdGuard Home) would stop ClearTube's DNS.
-if ss -lun | grep -qE ':53' && ! grep -q -- '--no-dns' /etc/cleartube/cleartube.conf; then
+if ss -lun | grep -qE ':53[[:space:]]' && ! grep -q -- '--no-dns' /etc/cleartube/cleartube.conf; then
   echo "Port 53 is already used by another DNS server:"
-  ss -lunp | grep -E ':53' || true
+  ss -lunp | grep -E ':53[[:space:]]' || true
   echo "Either stop it, or keep it and add --no-dns to CLEARTUBE_ARGS in /etc/cleartube/cleartube.conf"
   echo "(ClearTube then runs only the YouTube proxy and dashboard). Re-run this installer afterwards."
   exit 1
