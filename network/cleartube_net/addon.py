@@ -7,6 +7,16 @@ from . import prune
 from .rules import BLOCKED_PATHS, PRUNE_PATHS, Blocklist, is_intercepted
 from .stats import STATS
 
+# YouTube's service worker answers page loads itself, so the HTML the browser
+# shows would never pass through inject_html. Swap it for one that removes
+# itself; YouTube then loads pages from the network (through this proxy).
+SELF_REMOVING_WORKER = b"""self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  await self.registration.unregister();
+  for (const c of await self.clients.matchAll({ type: 'window' })) c.navigate(c.url);
+})()));
+"""
+
 
 class ClearTube:
     def __init__(self, blocklist: Blocklist):
@@ -21,6 +31,12 @@ class ClearTube:
 
     def request(self, flow: http.HTTPFlow):
         host = flow.request.host
+        if is_intercepted(host) and flow.request.headers.get("service-worker") == "script":
+            flow.response = http.Response.make(
+                200, SELF_REMOVING_WORKER,
+                {"content-type": "text/javascript", "cache-control": "no-store"},
+            )
+            return
         if self.blocklist.blocks(host) or (is_intercepted(host) and BLOCKED_PATHS.match(flow.request.path)):
             flow.response = http.Response.make(204)
             STATS.add("proxy_blocked", domain=host)

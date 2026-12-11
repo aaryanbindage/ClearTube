@@ -59,6 +59,11 @@ class Prune(unittest.TestCase):
         self.assertLess(out.index(b"data-cleartube"), out.index(b"<title>"))
         self.assertEqual(prune.inject_html(out, csp)[2], False)  # never twice
 
+    def test_inject_skips_header_tag(self):
+        out, _, ok = prune.inject_html(b"<html><header-x></header-x><head></head></html>", [])
+        self.assertTrue(ok)
+        self.assertTrue(out.index(b"data-cleartube") > out.index(b"<head>"))
+
     def test_inject_adds_hash_without_nonce(self):
         html = b"<html><head></head></html>"
         out, new_csp, ok = prune.inject_html(html, ["script-src 'self'"])
@@ -118,6 +123,25 @@ class Dns(unittest.TestCase):
 
         data = asyncio.run(go())
         self.assertGreaterEqual(struct.unpack("!H", data[6:8])[0], 1, "expected a forwarded answer")
+
+
+class Addon(unittest.TestCase):
+    def test_service_worker_replaced(self):
+        from mitmproxy.test import tflow
+        from cleartube_net.addon import ClearTube
+        f = tflow.tflow()
+        f.request.host, f.request.path = "www.youtube.com", "/sw.js"
+        f.request.headers["Service-Worker"] = "script"
+        ClearTube(rules.Blocklist()).request(f)
+        self.assertIn(b"unregister", f.response.content)
+
+    def test_other_scripts_untouched(self):
+        from mitmproxy.test import tflow
+        from cleartube_net.addon import ClearTube
+        f = tflow.tflow()
+        f.request.host, f.request.path = "www.youtube.com", "/s/player/base.js"
+        ClearTube(rules.Blocklist()).request(f)
+        self.assertIsNone(f.response)
 
 
 class Pac(unittest.TestCase):

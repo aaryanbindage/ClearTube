@@ -47,7 +47,7 @@ def prune_json_bytes(body: bytes) -> tuple[bytes, int]:
 
 # --- HTML injection ---------------------------------------------------------
 
-_HEAD = re.compile(rb"<head[^>]*>", re.I)
+_HEAD = re.compile(rb"<head(\s[^>]*)?>", re.I)
 
 
 def _directive(policy: str, name: str):
