@@ -52,3 +52,54 @@ jobs:
         with:
           name: cleartube-macos-unsigned
           path: ClearTube-macOS-unsigned.zip
+
+  network-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "mitmproxy>=11"
+      - working-directory: network
+        run: python -m unittest -v tests.test_net
+
+  raspberry-pi:
+    # Same CPU architecture as a Raspberry Pi 4/5 on 64-bit Raspberry Pi OS.
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the installer
+        run: sudo ./network/pi/install.sh
+      - name: DNS blocks ad domains and forwards the rest
+        run: |
+          sudo apt-get install -y -qq dnsutils >/dev/null
+          test "$(dig +short @127.0.0.1 googleads.g.doubleclick.net)" = "0.0.0.0"
+          dig +short @127.0.0.1 www.youtube.com | grep -q .
+          dig +short +tcp @127.0.0.1 example.com | grep -q .
+      - name: Dashboard, PAC and certificate are served
+        run: |
+          curl -fsS http://127.0.0.1/ | grep -q "<title>ClearTube"
+          curl -fsS http://127.0.0.1/wpad.dat | grep -q FindProxyForURL
+          curl -fsS http://127.0.0.1/ca.pem -o ca.pem
+      - name: Proxy strips YouTube pages
+        run: |
+          curl -fsS --compressed --cacert ca.pem -x http://127.0.0.1:8080 https://www.youtube.com/ | grep -q "data-cleartube"
+          curl -fsS http://127.0.0.1/stats.json
+      - if: failure()
+        run: sudo journalctl -u cleartube --no-pager | tail -50
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: powershell -ExecutionPolicy Bypass -File network/windows/build.ps1
+      - name: Packaged exe runs
+        run: dist/ClearTube.exe status
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cleartube-windows
+          path: dist/ClearTube.exe

@@ -4,6 +4,9 @@
   'use strict';
 
   const api = globalThis.browser ?? globalThis.chrome;
+  // The network proxy injects this file straight into the page, where there
+  // is no extension API: settings and stats are then simply skipped.
+  const hasExt = !!api?.runtime?.id;
   const root = document.documentElement;
 
   let enabled = true;
@@ -16,7 +19,7 @@
 
   // Batch stat updates so we don't message the background on every frame.
   setInterval(() => {
-    if (!pending) return;
+    if (!pending || !hasExt) return;
     const n = pending;
     pending = 0;
     try {
@@ -31,10 +34,12 @@
     root.toggleAttribute('data-cleartube-off', !on);
   };
 
-  api.storage.local.get({ enabled: true }).then(({ enabled }) => applyEnabled(enabled));
-  api.storage.onChanged.addListener((changes) => {
-    if (changes.enabled) applyEnabled(changes.enabled.newValue);
-  });
+  if (hasExt) {
+    api.storage.local.get({ enabled: true }).then(({ enabled }) => applyEnabled(enabled));
+    api.storage.onChanged.addListener((changes) => {
+      if (changes.enabled) applyEnabled(changes.enabled.newValue);
+    });
+  }
 
   document.addEventListener('cleartube:pruned', (e) => count(Number(e.detail) || 1));
 

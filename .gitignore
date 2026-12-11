@@ -5,3 +5,6 @@ apple/Generated/
 apple/*.xcodeproj/
 .DS_Store
 xcuserdata/
+network/.venv/
+network/build/
+__pycache__/
