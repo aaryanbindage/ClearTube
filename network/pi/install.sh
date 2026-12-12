@@ -43,7 +43,7 @@ rsync -a --delete "$REPO/network/cleartube_net" /opt/cleartube/app/
 install -d /opt/cleartube/app/cleartube_net/extension/src
 rsync -a --delete "$REPO/extension/src/" /opt/cleartube/app/cleartube_net/extension/src/
 [ -f /etc/cleartube/cleartube.conf ] || install -m 644 "$HERE/cleartube.conf" /etc/cleartube/cleartube.conf
-if [ "$LITE" -eq 1 ] && ! grep -q -- '--no-proxy' /etc/cleartube/cleartube.conf; then
+if [ "$LITE" -eq 1 ] && ! grep -qE '^CLEARTUBE_ARGS=.*--no-proxy' /etc/cleartube/cleartube.conf; then
   sed -i 's/^CLEARTUBE_ARGS="/CLEARTUBE_ARGS="--no-proxy /' /etc/cleartube/cleartube.conf
 fi
 
@@ -65,7 +65,7 @@ if systemctl is-active -q systemd-resolved && ss -lun | grep -qE '127\.0\.0\.5[3
 fi
 
 # Anything else on port 53 (Pi-hole, dnsmasq, AdGuard Home) would stop ClearTube's DNS.
-if ss -lun | grep -qE ':53[[:space:]]' && ! grep -q -- '--no-dns' /etc/cleartube/cleartube.conf; then
+if ss -lun | grep -qE ':53[[:space:]]' && ! grep -qE '^CLEARTUBE_ARGS=.*--no-dns' /etc/cleartube/cleartube.conf; then
   echo "Port 53 is already used by another DNS server:"
   ss -lunp | grep -E ':53[[:space:]]' || true
   echo "Either stop it, or keep it and add --no-dns to CLEARTUBE_ARGS in /etc/cleartube/cleartube.conf"
