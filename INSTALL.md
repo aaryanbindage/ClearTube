@@ -197,4 +197,4 @@ Still stuck? [Open an issue](https://github.com/aaryanbindage/ClearTube/issues) 
 
 ### For the tech-savvy person in the house: whole network on a Raspberry Pi
 
-A Raspberry Pi can block ad websites for every device on your Wi-Fi, including smart TVs. See the [Raspberry Pi section of the README](README.md#raspberry-pi-whole-network).
+A Raspberry Pi (even a $15 Pi Zero W) can block ad websites for every device on your Wi-Fi, and skip or mute the ads in the YouTube app on your **Apple TV** or smart TV. See the [Raspberry Pi section of the README](README.md#raspberry-pi-whole-network).

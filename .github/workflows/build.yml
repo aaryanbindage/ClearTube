@@ -62,7 +62,18 @@ jobs:
           python-version: "3.12"
       - run: pip install "mitmproxy>=11"
       - working-directory: network
-        run: python -m unittest -v tests.test_net
+        run: python -m unittest -v tests.test_net tests.test_tv
+
+  network-tests-no-deps:
+    # Lite mode (Pi Zero W) runs on the standard library alone.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - working-directory: network
+        run: python -m unittest -v tests.test_tv
 
   raspberry-pi:
     # Same CPU architecture as a Raspberry Pi 4/5 on 64-bit Raspberry Pi OS.
@@ -86,6 +97,31 @@ jobs:
         run: |
           curl -fsS --compressed --cacert ca.pem -x http://127.0.0.1:8080 https://www.youtube.com/ | grep -q "data-cleartube"
           curl -fsS http://127.0.0.1/stats.json
+      - name: TV pairing endpoint is up
+        run: |
+          curl -fsS http://127.0.0.1/tv.json | grep -qx '\[\]'
+          curl -fsS http://127.0.0.1/ | grep -q "Apple TV"
+      - if: failure()
+        run: sudo journalctl -u cleartube --no-pager | tail -50
+
+  raspberry-pi-lite:
+    # What a Pi Zero W gets: DNS + TV ad skipper, no proxy, no pip packages.
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the installer in lite mode
+        run: sudo ./network/pi/install.sh --lite
+      - name: Nothing beyond the standard library was installed
+        run: test -z "$(/opt/cleartube/venv/bin/python -m pip list --format=freeze 2>/dev/null | grep -viE '^(pip|setuptools)=')"
+      - name: DNS, dashboard and TV pairing work; proxy is off
+        run: |
+          sudo apt-get install -y -qq dnsutils >/dev/null
+          test "$(dig +short @127.0.0.1 googleads.g.doubleclick.net)" = "0.0.0.0"
+          dig +short @127.0.0.1 www.youtube.com | grep -q .
+          curl -fsS http://127.0.0.1/ | grep -q "Apple TV"
+          curl -fsS http://127.0.0.1/tv.json | grep -qx '\[\]'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1/proxy.pac)" = 404
+          if ss -ltn | grep -q ':8080 '; then echo 'proxy is listening'; exit 1; fi
       - if: failure()
         run: sudo journalctl -u cleartube --no-pager | tail -50
 

@@ -1,13 +1,14 @@
 # ClearTube
 
-A YouTube ad filter for **Chrome**, **Mac (Safari)**, **iPhone/iPad (Safari)**, **Windows**, and a **Raspberry Pi** that covers your whole network. They all share the same filtering code.
+A YouTube ad filter for **Chrome**, **Mac (Safari)**, **iPhone/iPad (Safari)**, **Windows**, and a **Raspberry Pi** that covers your whole network and skips ads in the YouTube app on **Apple TV** and other TVs. They all share the same filtering code.
 
 | Platform | What it is | Where |
 |---|---|---|
 | Chrome, Edge, Brave, Arc | browser extension | `extension/` |
 | Mac, iPhone, iPad | Safari extension inside an app | `apple/` |
 | Windows | `ClearTube.exe`: filters every browser on the PC | `network/windows/` |
-| Raspberry Pi | DNS ad blocker for the network + YouTube filtering proxy | `network/pi/` |
+| Raspberry Pi | DNS ad blocker for the network + YouTube filtering proxy + TV ad skipper | `network/pi/` |
+| Apple TV, smart TVs | the Pi (or any computer) skips/mutes ads in the YouTube app | `network/cleartube_net/tv.py` |
 
 **Just want to install it? Follow the [step-by-step install guide](INSTALL.md)**, written for everyone, no tech skills needed.
 
@@ -78,18 +79,25 @@ To build the exe: `powershell -ExecutionPolicy Bypass -File network\windows\buil
 
 ## Raspberry Pi (whole network)
 
-Needs a Pi 3/4/5 on **64-bit** Raspberry Pi OS (or any 64-bit Debian/Ubuntu box).
+| Pi | OS | What you get |
+|---|---|---|
+| Pi 3 / 4 / 5 / Zero 2 W | 64-bit Raspberry Pi OS | **Full**: DNS blocking, TV ad skipper, YouTube filtering proxy |
+| Pi Zero W / Pi 1 / Pi 2, or any 32-bit OS | 32-bit Raspberry Pi OS (Bookworm or newer) | **Lite**: DNS blocking and TV ad skipper; no proxy |
+
+The installer picks Lite automatically on a 32-bit OS (or pass `--lite`). Lite needs nothing beyond Python's standard library, so it installs in seconds, and with the StevenBlack list loaded it uses roughly 50–80 MB of the Zero W's 512 MB. The proxy is left out there because decrypting and rewriting YouTube traffic on a single 1 GHz ARMv6 core would slow YouTube down, and its dependencies (mitmproxy, cryptography) don't ship ready-made for ARMv6. The Pi Zero W only has 2.4 GHz Wi-Fi, so put it where the signal is good; every DNS lookup on the network goes through it.
 
 ```sh
 git clone https://github.com/aaryanbindage/ClearTube && cd ClearTube
 sudo ./network/pi/install.sh
 ```
 
-Then open `http://<pi-address>/` for the dashboard and setup guide. The Pi provides two layers:
+Then open `http://<pi-address>/` for the dashboard and setup guide. The Pi provides three layers:
 
 1. **DNS ad blocking for every device.** In your router, set the DNS server to the Pi. Every phone, laptop, TV and app on the network then stops reaching ad and tracking networks, using the built-in list plus the StevenBlack hosts list (refreshed daily).
 2. **YouTube video ads, per device.** DNS can't stop YouTube's in-video ads, because they come from the same servers as the videos. Pi-hole has the same limit. For those, a device installs the Pi's certificate and switches its proxy to *Automatic*. The Pi answers WPAD lookups, so many devices find the proxy on their own. The YouTube pages that device loads then have ads stripped out, exactly like the browser extension does.
-   - This works in browsers on any OS. The YouTube **apps** (iOS, Android, TV) pin Google's certificates, so no network filter can change what they receive.
+   - This works in browsers on any OS. The YouTube **apps** (iOS, Android, TV) pin Google's certificates, so no network filter can change what they receive. (Full install only.)
+3. **Apple TV and smart TVs.** On the TV, open YouTube → Settings → *Link with TV code*, and type the code into the dashboard. The Pi joins the TV's YouTube app as a remote control, like a phone does, and YouTube then tells it when an ad starts. It presses **Skip** as soon as YouTube allows it (usually after 5 seconds) and mutes ads that can't be skipped, restoring the volume afterwards. Ads still start on screen; they're cut short or silenced rather than removed. Built for Apple TV; it uses the same protocol as every YouTube TV app with "Link with TV code", so Android/Google TV, Fire TV and smart TVs should work too.
+   - No Pi? Any computer with Python 3.11+ can do it: `cd network && python -m cleartube_net.tv pair 123 456 789 012`, then `python -m cleartube_net.tv run`. (Mac with Python from python.org: run its *Install Certificates.command* once first, or HTTPS requests fail.)
 
 Settings are in `/etc/cleartube/cleartube.conf`, for example `--no-dns` if you already run Pi-hole. Logs: `journalctl -u cleartube -f`.
 
@@ -106,7 +114,7 @@ npm test   # runs the ad-stripping tests and validates the manifest, rules and s
 python scripts/make_icons.py   # regenerates all icons (needs Pillow)
 
 cd network && pip install mitmproxy
-python -m unittest tests.test_net                 # network filter tests
+python -m unittest tests.test_net tests.test_tv   # network filter + TV skipper tests
 python -m cleartube_net --no-dns --web-port 8081   # run the filter locally
 ```
 
@@ -114,9 +122,11 @@ CI (`.github/workflows/build.yml`) does the following:
 - runs all the tests and packages the Chrome zip;
 - builds unsigned macOS and iOS-simulator apps, and checks that `manifest.json` ends up at the root of each Safari extension bundle;
 - builds `ClearTube.exe`;
-- runs the Pi installer on an ARM64 Linux machine (the same CPU type as a Pi) and checks DNS blocking, the dashboard and YouTube filtering end to end.
+- runs the Pi installer on an ARM64 Linux machine (the same CPU type as a Pi) and checks DNS blocking, the dashboard and YouTube filtering end to end, then does the same for a `--lite` install (what a Pi Zero W gets).
 
 ## Notes
+
+The TV ad skipper uses YouTube's remote-control ("Lounge") protocol, which isn't publicly documented. If it stops skipping, run `python -m cleartube_net.tv run` and look at what it prints; the event names it reacts to are in `AdHandler` in `tv.py`.
 
 YouTube changes its ad delivery often. When ads start getting through, the usual fix is a new key in `AD_KEYS` (in both `inject.js` and `network/cleartube_net/rules.py`) or a new selector in `content.css`. The Windows and Pi versions inject `content.css`, `inject.js` and `content.js` straight from `extension/src`, so those changes reach every platform.
 
