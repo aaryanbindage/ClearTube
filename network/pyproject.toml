@@ -1,7 +1,7 @@
 [project]
 name = "cleartube-net"
 version = "1.0.0"
-description = "ClearTube network filter: DNS ad blocking plus a YouTube ad-stripping proxy"
+description = "ClearTube network filter: DNS ad blocking, a YouTube ad-stripping proxy and a TV ad skipper"
 license = "MIT"
 requires-python = ">=3.11"
 dependencies = ["mitmproxy>=11"]

@@ -1,12 +1,23 @@
 #!/usr/bin/env bash
-# Installs ClearTube on a Raspberry Pi (64-bit Raspberry Pi OS / Debian / Ubuntu).
-# Run from a checkout of the repo:   sudo ./network/pi/install.sh
+# Installs ClearTube on a Raspberry Pi (Raspberry Pi OS / Debian / Ubuntu).
+# Run from a checkout of the repo:   sudo ./network/pi/install.sh [--lite]
+#
+# Full install (64-bit OS): DNS ad blocking + TV ad skipper + YouTube filtering proxy.
+# Lite install (32-bit OS, e.g. Pi Zero W / Pi 1 / Pi 2, or --lite): DNS ad blocking +
+# TV ad skipper, no proxy. Lite needs no extra Python packages and little memory.
 set -euo pipefail
 
 [ "$(id -u)" -eq 0 ] || { echo "Run with sudo."; exit 1; }
+LITE=0
+[ "${1:-}" = "--lite" ] && LITE=1
 case "$(uname -m)" in
   aarch64|x86_64) ;;
-  *) echo "ClearTube needs a 64-bit OS (found $(uname -m)). Install 64-bit Raspberry Pi OS."; exit 1 ;;
+  armv6l|armv7l)
+    if [ "$LITE" -eq 0 ]; then
+      echo "==> 32-bit OS ($(uname -m)): installing ClearTube Lite (DNS blocking + TV ad skipper, no YouTube proxy)"
+      LITE=1
+    fi ;;
+  *) echo "Unsupported CPU: $(uname -m)."; exit 1 ;;
 esac
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -14,7 +25,13 @@ REPO="$(cd "$HERE/../.." && pwd)"
 
 echo "==> Installing packages"
 apt-get update -qq
-apt-get install -y -qq python3 python3-venv python3-dev build-essential libffi-dev rsync >/dev/null
+if [ "$LITE" -eq 1 ]; then
+  apt-get install -y -qq python3 python3-venv rsync iproute2 >/dev/null
+else
+  apt-get install -y -qq python3 python3-venv python3-dev build-essential libffi-dev rsync iproute2 >/dev/null
+fi
+python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' || {
+  echo "ClearTube needs Python 3.11 or newer (found $(python3 -V)). Use Raspberry Pi OS Bookworm or later."; exit 1; }
 
 echo "==> Creating user and folders"
 id cleartube >/dev/null 2>&1 || useradd --system --home /var/lib/cleartube --shell /usr/sbin/nologin cleartube
@@ -26,11 +43,16 @@ rsync -a --delete "$REPO/network/cleartube_net" /opt/cleartube/app/
 install -d /opt/cleartube/app/cleartube_net/extension/src
 rsync -a --delete "$REPO/extension/src/" /opt/cleartube/app/cleartube_net/extension/src/
 [ -f /etc/cleartube/cleartube.conf ] || install -m 644 "$HERE/cleartube.conf" /etc/cleartube/cleartube.conf
+if [ "$LITE" -eq 1 ] && ! grep -q -- '--no-proxy' /etc/cleartube/cleartube.conf; then
+  sed -i 's/^CLEARTUBE_ARGS="/CLEARTUBE_ARGS="--no-proxy /' /etc/cleartube/cleartube.conf
+fi
 
-echo "==> Installing Python dependencies (first run can take a few minutes)"
 [ -d /opt/cleartube/venv ] || python3 -m venv /opt/cleartube/venv
-/opt/cleartube/venv/bin/pip install -q --upgrade pip
-/opt/cleartube/venv/bin/pip install -q "mitmproxy>=11"
+if [ "$LITE" -eq 0 ]; then
+  echo "==> Installing Python dependencies (first run can take a few minutes)"
+  /opt/cleartube/venv/bin/pip install -q --upgrade pip
+  /opt/cleartube/venv/bin/pip install -q "mitmproxy>=11"
+fi
 
 # systemd-resolved (Ubuntu) holds port 53; turn off just its stub listener.
 # (ss prints the stub as 127.0.0.53%lo:53, hence the loose match.)
@@ -55,7 +77,7 @@ echo "==> Starting service"
 install -m 644 "$HERE/cleartube.service" /etc/systemd/system/cleartube.service
 systemctl daemon-reload
 systemctl enable --now cleartube
-sleep 5
+sleep 8
 if ! systemctl is-active -q cleartube; then
   echo "ClearTube failed to start. Last log lines:"
   journalctl -u cleartube --no-pager -n 25
@@ -68,7 +90,12 @@ cat <<MSG
 ClearTube is running.
   Dashboard + setup guide:  http://$IP/
   Whole-network blocking:   set your router's DNS server to $IP
-  YouTube video ads:        follow "step 2" on the dashboard for each device
+  Apple TV / smart TVs:     pair them in "step 3" on the dashboard
+MSG
+[ "$LITE" -eq 1 ] || cat <<MSG
+  YouTube in browsers:      follow "step 2" on the dashboard for each device
+MSG
+cat <<MSG
 
 Give this Pi a fixed IP (DHCP reservation in your router) so devices keep finding it.
 MSG

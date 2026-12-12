@@ -1,4 +1,4 @@
-"""ClearTube network filter: DNS sinkhole + YouTube filtering proxy + dashboard."""
+"""ClearTube network filter: DNS sinkhole + YouTube filtering proxy + TV ad skipper + dashboard."""
 from __future__ import annotations
 
 import argparse
@@ -9,7 +9,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import ca, dns, web
+from . import dns, tv, web
 from .rules import INTERCEPT_DOMAINS, Blocklist
 from .stats import STATS
 
@@ -36,6 +36,10 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--web-port", type=int, default=80)
     p.add_argument("--dns", action=argparse.BooleanOptionalAction, default=True, help="run the DNS sinkhole")
     p.add_argument("--dns-port", type=int, default=53)
+    p.add_argument("--proxy", action=argparse.BooleanOptionalAction, default=True,
+                   help="run the YouTube filtering proxy (needs mitmproxy; turn off on a Pi Zero / 32-bit OS)")
+    p.add_argument("--tv", action=argparse.BooleanOptionalAction, default=True,
+                   help="skip/mute ads in the YouTube app on paired TVs (Apple TV, smart TVs)")
     p.add_argument("--upstream", action="append", help="upstream DNS server (repeatable; default 1.1.1.1, 9.9.9.9)")
     p.add_argument("--blocklist", action="append", default=[], help="extra hosts-format blocklist URL (repeatable)")
     p.add_argument("--confdir", type=Path, default=Path.home() / ".cleartube")
@@ -57,14 +61,26 @@ async def run(args: argparse.Namespace, on_ready=None):
     blocklist = Blocklist(args.blocklist)
     threading.Thread(target=_refresh_loop, args=(blocklist,), daemon=True).start()
 
-    ca.ensure_ca(args.confdir)
-    web.start(args.listen, args.web_port, ip=ip, proxy_port=args.proxy_port, confdir=args.confdir, dns=args.dns)
+    if args.proxy:
+        from . import ca  # needs the cryptography package, which comes with mitmproxy
+        ca.ensure_ca(args.confdir)
+    skipper = tv.start(args.confdir) if args.tv else None
+    web.start(args.listen, args.web_port, ip=ip, proxy_port=args.proxy_port, confdir=args.confdir,
+              dns=args.dns, proxy=args.proxy, tv=skipper)
     print(f"[cleartube] dashboard  http://{ip}{'' if args.web_port == 80 else f':{args.web_port}'}/")
 
     if args.dns:
         resolver = dns.Resolver(blocklist, args.upstream or ["1.1.1.1", "9.9.9.9"], ip)
         await dns.serve(resolver, args.listen, args.dns_port)
         print(f"[cleartube] dns        {args.listen}:{args.dns_port}")
+    if skipper:
+        print(f"[cleartube] tv         {len(skipper.store.screens)} paired")
+
+    if not args.proxy:
+        if on_ready:
+            on_ready(ip)
+        await asyncio.Event().wait()   # DNS, web and TV run on their own; just stay alive
+        return
 
     from mitmproxy.options import Options
     from mitmproxy.tools.dump import DumpMaster

@@ -1,5 +1,5 @@
 [Unit]
-Description=ClearTube network ad filter (DNS + YouTube proxy)
+Description=ClearTube network ad filter (DNS + YouTube proxy + TV ad skipper)
 After=network-online.target
 Wants=network-online.target
 
